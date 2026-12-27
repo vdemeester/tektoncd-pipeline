@@ -327,10 +327,11 @@ func TestPipeline_Validate_Success(t *testing.T) {
 func TestPipeline_Validate_DeprecatedArtifactRefWarning(t *testing.T) {
 	const wantMessage = "$(tasks.<task-name>.inputs/outputs.<name>) without a .uri or .digest suffix is deprecated and will be removed in a future release: use the typed forms $(tasks.<task-name>.outputs.<name>.uri) or $(tasks.<task-name>.outputs.<name>.digest) instead, see docs/artifacts-migration.md"
 	tests := []struct {
-		name string
-		p    *Pipeline
-		wc   func(context.Context) context.Context
-		want bool
+		name     string
+		p        *Pipeline
+		wc       func(context.Context) context.Context
+		want     bool
+		wantPath string
 	}{
 		{
 			name: "plain artifact reference in task params warns",
@@ -352,7 +353,8 @@ func TestPipeline_Validate_DeprecatedArtifactRefWarning(t *testing.T) {
 					"enable-artifacts":  "true",
 					"enable-api-fields": "alpha"})
 			},
-			want: true,
+			want:     true,
+			wantPath: "spec.tasks[0].params",
 		},
 		{
 			name: "typed .uri reference does not warn",
@@ -389,6 +391,11 @@ func TestPipeline_Validate_DeprecatedArtifactRefWarning(t *testing.T) {
 			w := err.Filter(apis.WarningLevel)
 			if (w != nil) != tt.want {
 				t.Fatalf("Expected warning=%t, got %v", tt.want, w)
+			}
+			if tt.want {
+				if expected := wantMessage + ": " + tt.wantPath; w.Error() != expected {
+					t.Errorf("Pipeline.Validate() warning = %q, want %q", w.Error(), expected)
+				}
 			}
 		})
 	}
